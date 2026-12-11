@@ -1,0 +1,458 @@
+\documentclass[10pt]{article}
+% Layout follows the Springer LNCS conference format (single column, 10 pt Times, 122 x 193 mm text block).
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[letterpaper,textwidth=122mm,textheight=193mm,centering,headsep=0pt,footskip=12mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xcolor}
+\usepackage{placeins}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!50!black]{hyperref}
+
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+\titleformat{\paragraph}[runin]{\normalfont\normalsize\itshape}{}{0pt}{}[.]
+\titlespacing*{\section}{0pt}{12pt plus 4pt minus 2pt}{6pt plus 2pt}
+\titlespacing*{\subsection}{0pt}{9pt plus 3pt minus 2pt}{4pt plus 2pt}
+\titlespacing*{\paragraph}{0pt}{4pt plus 2pt}{0.5em}
+\setlength{\parindent}{15pt}
+\setlength{\bibsep}{1pt}
+\setlist{itemsep=1pt,topsep=3pt,leftmargin=*}
+\renewcommand{\bibfont}{\footnotesize}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.85}\setcounter{totalnumber}{5}\setcounter{bottomnumber}{2}
+\pagestyle{plain}
+
+\newcommand{\pq}[1]{$p=#1$}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Temporal Evolution of Broadway Musical Collaboration\\[2pt] Networks and Thematic Similarity\par}
+\vspace{10pt}
+{\normalsize Jiachen Lyu\par}
+\end{center}
+
+\vspace{6pt}
+\begin{quote}
+\small
+\textbf{Abstract.}
+Broadway musicals are created by small teams of composers, lyricists, book writers, directors, and choreographers, and the same people often work together repeatedly. This study analyzes 670 original Broadway musicals first produced between 1920 and 2026, collected from the open Drama Nerds Database API, to answer three questions: how the creator collaboration network changed over time, whether musicals with overlapping creative teams have more similar themes, and how themes changed over time. The work--creator bipartite graph is projected into weighted creator networks for five periods, which are compared through equal-size resampling and a bipartite null model. About 1,500 free-text theme tags are mapped to 26 content categories with sentence embeddings, seed prototypes, and manual review, and creator overlap is tested against theme similarity with within-period permutation tests. The network became looser: the share of repeat ties fell from 12.8\% in 1920--39 to 2.6\% in 2000--26, and the share of creators with two or more works fell from 37.5\% to 19.5\%. Its high clustering is fully explained by team cliques rather than by small-world structure. After 1940, directors and choreographers are over-represented among the brokers who connect teams. Musicals that share a writer have more similar themes than other pairs from the same period, with a category Jaccard difference of $+0.015$ at \pq{0.003} and an embedding cosine difference of $+0.017$ at \pq{0.002}, although the effect is small. Romance, class, and deception declined as themes, while family, identity, grief and aging, friendship, adversity, and coming of age rose.
+
+\smallskip
+\textbf{Keywords:} collaboration networks $\cdot$ bipartite projection $\cdot$ permutation test $\cdot$ sentence embeddings $\cdot$ temporal analysis $\cdot$ musical theatre
+\end{quote}
+
+%=====================================================================
+\section{Introduction}
+
+A Broadway musical needs a composer and a lyricist, a book writer, a director, and usually a choreographer. These roles are filled by a fairly small professional community, and many of the best-known shows came from long partnerships such as Rodgers and Hart or Kander and Ebb. Collaboration networks of this kind are a classic object of data mining: the structure of who works with whom has been linked to the creative and commercial success of teams~\cite{guimera2005,uzzi2005}. Less is known about how the community changed over a full century, about whether recurring partnerships carry recurring subject matter, and about how the subject matter of musicals itself shifted.
+
+This study addresses three research questions:
+\begin{itemize}
+\item \textbf{RQ1.} How have collaboration networks among Broadway musical creators evolved over time?
+\item \textbf{RQ2.} Are musicals with overlapping creative teams more likely to share similar themes?
+\item \textbf{RQ3.} How have musical themes changed over time?
+\end{itemize}
+
+The questions matter for two reasons. First, they describe a creative labour market across a long time span, which is hard to observe in most industries. Second, the link between team overlap and thematic similarity speaks to whether creative style travels with people: if writers carry their themes from show to show, the loosening of partnerships seen in RQ1 should also diversify the themes of a period.
+
+The work makes four contributions. The first is a cleaned, reproducible data set of 670 musicals with 1,412 creators and 1,516 normalized theme tags, built from cached API responses. The second is a period-by-period network analysis that controls for the different number of works per period through equal-size resampling and that tests small-world structure against a bipartite null model. The third is a semi-supervised mapping of free-text theme tags to 26 interpretable categories. The fourth is a pair-level design with within-period permutation tests that separates the effect of shared writers from that of shared directors and choreographers.
+
+%=====================================================================
+\section{Related Work}
+
+Uzzi and Spiro~\cite{uzzi2005} studied the network of Broadway musical artists from 1945 to 1989 and showed that its small-world properties varied over time and that an intermediate level of clustering and connectedness was associated with financial and critical success. Guimer\`a et al.~\cite{guimera2005} used Broadway and scientific collaboration to show that team assembly, in particular the mix of newcomers and incumbents and the frequency of repeat collaborations, shapes the large-scale structure of the network. The present study extends the period of study to 1920--2026, uses an openly licensed source, and adds the thematic side that these studies did not cover.
+
+Methodologically, collaboration networks are usually built as one-mode projections of an affiliation or bipartite graph~\cite{newman2001}. Projections inflate clustering, because every team becomes a clique, so the appropriate null model keeps the degree sequences of the bipartite graph fixed~\cite{newman2001}. Small-world structure is usually summarized by comparing clustering and path length with a random reference~\cite{humphries2008}. Brokerage is commonly measured with betweenness centrality~\cite{freeman1977}, which captures how often an actor lies on the shortest paths between others. For the text side, sentence-transformer models~\cite{reimers2019} give compact embeddings of short phrases and are well suited to grouping short tags. Trend tests for proportions across ordered groups use the Cochran--Armitage test~\cite{armitage1955}, with false-discovery-rate control for multiple categories~\cite{benjamini1995}, and co-occurrence strength is commonly measured with lift, as in association rule mining.
+
+%=====================================================================
+\section{Data}
+
+\subsection{Source and Collection}
+
+The data come from the Drama Nerds Database API at \url{https://www.dramanerds.com/api/v1/}, an open database of stage works released under CC0-1.0 that needs no API key. The notebook first downloads all 104 pages of the work list, with 100 works per page, and keeps works with \texttt{form = "musical"} and a first-production year of 1920 or later. It then downloads the detail record of each of these 1,574 musicals, which holds the title, year, creative credits by role, and a list of free-text theme tags. All responses were retrieved in November 2026 and are cached as JSON files of about 19 MB in total, so that the analysis runs offline and gives the same results every time. Requests are rate-limited to about one per second, with retries on errors.
+
+\subsection{Cleaning}
+
+Creator credits use five roles: music, lyrics, book, director, and choreographer. The raw credits needed several fixes, all logged by the notebook:
+\begin{itemize}
+\item \emph{Name fragments}, 172 entries. Joint credits were sometimes split into single first names, for example an entry ``Herbert'' for Herbert Fields. Mononyms are dropped unless they are on an allowlist of real single-name artists such as Sting, and seven fragments that could be identified from the work are mapped back to the full name.
+\item \emph{Mixed-in notes}, 19 entries. Some names carry extra text such as ``based on'', parenthetical notes, or role words; these are stripped.
+\item \emph{Non-person entries}, 17 entries. Entries such as ``Miscellaneous writers'' or a song catalogue are dropped.
+\end{itemize}
+Theme tags are lower-cased, hyphens and underscores are replaced with spaces, and plural forms are merged with their singular when both appear.
+
+\subsection{Inclusion Rules and Coverage}
+
+A work is included when it has creative credits that name a composer or lyricist and a director. The database also lists some revivals and return engagements as separate works. A later work with the same normalized title and the same set of writers as an earlier included work is treated as a duplicate. The final data set has 670 musicals and 1,412 distinct creators with 4,064 credits; 616 of the works have at least one content theme.
+
+Table~\ref{tab:coverage} shows that only 694 of the 1,574 musicals, or 44\%, have full credit records. Coverage is lowest in the 1920s and 1930s, at 17\% and 25\%, when the database lists many short-lived productions without credits, and ranges between 35\% and 78\% in later decades. Included works are therefore biased toward better-documented and probably better-known shows, especially before 1940; Section~\ref{sec:limits} returns to this point. Among included works, theme coverage is 73\% in the 1920s and 90--100\% afterwards.
+
+\begin{table}[!htb]
+\centering
+\caption{Coverage by decade. \emph{Full}: works with creative credits; \emph{With themes}: included works with at least one theme tag; \emph{Team}: average number of creators per included work.}
+\label{tab:coverage}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Decade & Musicals & Full & Included & With themes & Team \\
+\midrule
+1920s & 396 & 68 & 67 & 49 & 5.4 \\
+1930s & 201 & 50 & 49 & 44 & 4.9 \\
+1940s & 151 & 53 & 52 & 48 & 5.0 \\
+1950s & 108 & 82 & 78 & 70 & 5.2 \\
+1960s & 140 & 84 & 84 & 78 & 4.4 \\
+1970s & 132 & 66 & 65 & 63 & 4.4 \\
+1980s & 109 & 48 & 47 & 43 & 4.2 \\
+1990s & 68 & 42 & 41 & 41 & 4.6 \\
+2000s & 92 & 65 & 63 & 62 & 4.5 \\
+2010s & 112 & 85 & 79 & 75 & 4.6 \\
+2020s & 65 & 51 & 45 & 43 & 4.9 \\
+\midrule
+Total & 1,574 & 694 & 670 & 616 & 4.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Works are grouped by first-production year into five periods: 1920--39, 1940--59, 1960--79, 1980--99, and 2000--26. They contain 116, 130, 149, 88, and 187 included works, and 93, 118, 141, 84, and 180 works with content themes.
+
+%=====================================================================
+\section{Methods}
+
+\subsection{RQ1: Collaboration Networks}
+
+\paragraph{Network construction}
+For each period, the bipartite graph of works and their creators is projected onto creators: two creators are linked if they share at least one work in the period, and the edge weight is the number of shared works. All five roles are included, so a composer and the director of the same show are tied.
+
+\paragraph{Metrics}
+Six metrics describe each network: average team size, average degree, average clustering coefficient, the share of creators in the largest connected component, the \emph{repeat-tie share}, defined as the share of edges with weight $\ge 2$, and the share of creators with two or more works in the period. The last two measure how often people work together again, which is the central concept of RQ1.
+
+\paragraph{Equal-size resampling}
+Most network metrics depend on network size, and the periods contain between 88 and 187 works. To compare like with like, 500 random subsets of 70 works are drawn from each period. The subset size is 80\% of the smallest period, so that every period, including the smallest, varies across draws. The metrics are computed on each subset and summarized by the mean and the 2.5th and 97.5th percentiles. As a check on the fixed period boundaries, the same procedure with 100 draws is repeated for overlapping 20-year windows that start every five years.
+
+\paragraph{Small-world test}
+Clustering in a projection is high by construction, because every team forms a clique. The clustering $C$ and the average shortest path length $L$ of the largest component are therefore compared with those of 20 random bipartite graphs in which creator slots are shuffled across works. This null model keeps the size of every team and the number of works of every creator fixed. The small-world index is $Q=(C/C_{\text{rand}})/(L/L_{\text{rand}})$~\cite{humphries2008}; values clearly above 1 indicate small-world structure beyond what the team structure implies.
+
+\paragraph{Central creators, partnerships, and brokers}
+Creators in each period are ranked by betweenness centrality~\cite{freeman1977}, and the top five are reported. The two most frequent creator pairs of each period are identified, and all their shared works are plotted on a timeline. To identify who bridges teams, the share of creators with a director or choreographer credit among the top 10\% by betweenness is compared with the corresponding share among all creators of the period.
+
+\paragraph{Posthumous credits}
+Some credits are adaptations of old material made long after the original collaboration, for example songs by a composer who had died decades earlier. As a robustness check, every credit that comes 45 or more years after the person's first credit is removed, which affects 66 of 4,064 credits in 32 works, and the resampled metrics are recomputed.
+
+\subsection{Theme Categorization}
+
+The 1,516 distinct theme tags are too many and too sparse to compare works directly: most tags appear in only one or two works. They are therefore mapped to 27 categories. Twenty-six are content categories, such as \emph{Romantic love}, \emph{Family and parenthood}, and \emph{Death, grief and aging}; the remaining category collects genre and tone words such as comedy, satire, and revue, which describe form rather than content and are excluded from the analysis. Each category is defined by 10--19 seed tags chosen from the frequent tags in the data. Every tag is embedded with the sentence-transformer model \texttt{all-MiniLM-L6-v2}~\cite{reimers2019}; each category's prototype is the normalized mean of its seed embeddings; and each tag is assigned to the category with the highest cosine similarity. Seed tags keep their own category. A tag is flagged as low-confidence when its best similarity is below 0.45 or its margin over the runner-up category is below 0.03. All flagged tags were reviewed manually, and 134 tags were reassigned. In total, 352 tags are seeds, 753 are assigned automatically with high confidence, and 277 flagged tags kept their automatic category after review. Each work is then represented by the set of content categories among its tags.
+
+\subsection{RQ2: Creator Overlap and Theme Similarity}
+
+\paragraph{Pairs}
+The analysis covers all 40,647 pairs of works from the same period in which both works have content themes. Restricting pairs to the same period removes the trivial confound that works from the same era share both people and fashionable themes. Each pair is labelled by its type of creator overlap: 1,541 pairs share a writer, that is, a composer, lyricist, or book writer; 1,481 share only a director or choreographer; 13 share a person who holds different roles in the two works; and 37,612 share no creator. Creator overlap is also measured continuously as the Jaccard index of the two teams.
+
+\paragraph{Theme similarity}
+Three measures are used so that the result does not depend on a single representation: the Jaccard index of the two works' content categories, the Jaccard index of their raw content tags, and the cosine similarity of their mean tag embeddings.
+
+\paragraph{Statistics and permutation test}
+Four statistics are computed for each measure: the difference in mean similarity between pairs that share a writer and pairs with no shared creator; the same difference for pairs that share only a director or choreographer; the same difference for pairs with any shared creator; and the Spearman correlation between creator Jaccard and theme similarity within each period, averaged with weights equal to the number of pairs. Similarities are centred on each period's mean before the differences are taken, so that periods with denser annotation do not dominate. Significance comes from 1,000 permutations in which the theme profiles are shuffled among the works of the same period while the creative teams stay fixed. This null keeps the distribution of themes and team overlaps of every period and breaks only their link. Two-sided $p$-values are $(1+\#\{|t^{*}-\bar t^{*}|\ge|t-\bar t^{*}|\})/(1+1000)$. As a sensitivity check, the test is repeated using only pairs at most ten years apart.
+
+\subsection{RQ3: Theme Evolution}
+
+For each content category, the share of works per period that have the category is computed, and a linear trend across the five ordered periods is tested with the Cochran--Armitage test~\cite{armitage1955}, controlling the false discovery rate at $q<0.05$ with the Benjamini--Hochberg procedure~\cite{benjamini1995}. Later works carry more tags, with 3.30 content categories per work in 1920--39 versus 4.23 in 2000--26, so works with many categories could create spurious upward trends. As a robustness check, each category of a work is weighted by $1/k$, where $k$ is the work's number of categories, and each significant trend is checked for the same direction under this weighting. Co-occurrence is measured by the lift $\text{lift}(A,B)=P(A\cap B)/\bigl(P(A)P(B)\bigr)$ for every pair of categories with at least ten works, over all periods and separately for 1920--79 and 1980--2026.
+
+\subsection{Synthesis}
+
+To connect RQ1 and RQ3, the mean pairwise category Jaccard between works of the same period is computed with equal-size resampling, using 500 draws of 67 works, again 80\% of the smallest period, and plotted next to the repeat-tie share.
+
+\paragraph{Evaluation approach}
+Because this is an observational, descriptive study, evaluation relies on robustness rather than prediction accuracy: resampling intervals for every period metric, null models for clustering and for theme similarity, multiple similarity measures, multiple-testing control, and sensitivity checks for period boundaries, posthumous credits, time gaps between paired works, and tag density. All random steps use the seed 671.
+
+%=====================================================================
+\FloatBarrier
+\section{Results}
+
+\subsection{RQ1: The Network Became Looser}
+
+\paragraph{Fewer repeat collaborations}
+Figure~\ref{fig:metrics} shows the six metrics at equal size. The clearest change is in repeated collaboration. The repeat-tie share fell from 12.8\% in 1920--39 to 4.7\% in 1940--59 and then slowly to 2.6\% in 2000--26, and the share of creators with two or more works in the period fell from 37.5\% to 19.5\%. Average degree fell from 8.17 to 4.95 in 1980--99 and stayed near 5. Team size dropped from about 5.2 before 1960 to 4.4 in 1960--99 and recovered slightly to 4.66, so the fall in degree reflects fewer repeat partners rather than smaller teams. The largest component shrank from about 0.90 of creators to 0.63 in 2000--26. The interval for the last period is wide, ranging from 0.37 to 0.82, which indicates that the late network consists of loosely joined clusters whose connection depends on a few works.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{figures/rq1_period_metrics.png}
+\caption{Network metrics by period at equal size, based on 500 draws of 70 works. Lines show means and bands show 95\% intervals.}
+\label{fig:metrics}
+\end{figure}
+
+\paragraph{Clustering comes from teams, not small-world structure}
+Resampled clustering rose from 0.78 to 0.88. Table~\ref{tab:networks} shows, however, that the random bipartite graphs have almost the same clustering, with $C/C_{\text{rand}}$ between 0.98 and 1.03, and slightly shorter paths, so $Q$ lies between 0.88 and 0.92 in every period. Once team sizes and individual workloads are held fixed, the Broadway network is not more clustered than chance; the high clustering of the projection is a direct product of team cliques. The rise in clustering over time reflects the fall in repeat ties: when teams overlap less, a larger share of each creator's neighbours belong to a single clique.
+
+\begin{table}[!htb]
+\centering
+\caption{Full collaboration network of each period and small-world test against 20 random bipartite graphs. $C$ and $L$ denote the clustering and the mean path length of the largest component.}
+\label{tab:networks}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Period & Works & Creators & Ties & Degree & $C$ & $C_{\text{rand}}$ & $L$ & $L_{\text{rand}}$ & $Q$ \\
+\midrule
+1920--39 & 116 & 226 & 1,036 & 9.17 & 0.750 & 0.765 & 2.84 & 2.54 & 0.88 \\
+1940--59 & 130 & 364 & 1,456 & 8.00 & 0.805 & 0.817 & 3.33 & 3.01 & 0.89 \\
+1960--79 & 149 & 327 & 1,075 & 6.58 & 0.760 & 0.740 & 3.57 & 3.21 & 0.92 \\
+1980--99 & 88 & 259 & 672 & 5.19 & 0.819 & 0.819 & 4.32 & 3.85 & 0.89 \\
+2000--26 & 187 & 528 & 1,643 & 6.22 & 0.818 & 0.798 & 4.34 & 3.73 & 0.88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Central creators and brokers}
+Table~\ref{tab:central} lists the most central creators. Before 1980 the top brokers include both writers, such as Oscar Hammerstein II, Lorenz Hart, Richard Rodgers, and Jule Styne, and directors and choreographers, such as Hassard Short, George Abbott, and Onna White. After 1980 most top brokers are directors and choreographers, including Harold Prince, Tommy Tune, Sergio Trujillo, Christopher Gattelli, Casey Nicholaw, and Michael Greif. Figure~\ref{fig:brokers} shows that this shift is systematic. In 1920--39 the share of directors and choreographers among the top 10\% of brokers equals their share among all creators, 47.8\%. From 1940 on it is higher in every period: by 20--22 percentage points in three of the four periods, for example 54.7\% versus 33.1\% in 2000--26, and by 7 points in 1980--99, where the shares are 50.0\% and 42.9\%. Directors and choreographers move between writing teams and thereby link otherwise separate groups.
+
+\begin{table}[!htb]
+\centering
+\caption{Top three creators by betweenness centrality in each period. Works and collaborators are counted within the period.}
+\label{tab:central}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Period & Creator & Works & Collaborators & Betweenness \\
+\midrule
+\multirow{3}{*}{1920--39} & Hassard Short & 14 & 40 & 0.124 \\
+ & Oscar Hammerstein II & 22 & 52 & 0.101 \\
+ & Lorenz Hart & 19 & 45 & 0.067 \\
+\midrule
+\multirow{3}{*}{1940--59} & George Abbott & 17 & 51 & 0.117 \\
+ & Hassard Short & 9 & 37 & 0.092 \\
+ & Michael Kidd & 9 & 32 & 0.080 \\
+\midrule
+\multirow{3}{*}{1960--79} & Onna White & 12 & 43 & 0.176 \\
+ & Harold Prince & 12 & 31 & 0.088 \\
+ & Alan Jay Lerner & 6 & 17 & 0.086 \\
+\midrule
+\multirow{3}{*}{1980--99} & Harold Prince & 8 & 26 & 0.148 \\
+ & Charles Strouse & 6 & 18 & 0.103 \\
+ & Richard Maltby Jr. & 4 & 14 & 0.088 \\
+\midrule
+\multirow{3}{*}{2000--26} & Sergio Trujillo & 11 & 45 & 0.136 \\
+ & Christopher Gattelli & 8 & 30 & 0.100 \\
+ & Casey Nicholaw & 10 & 35 & 0.096 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/rq1_broker_roles.png}
+\caption{Share of creators with a director or choreographer credit, among the top 10\% by betweenness and among all creators of each period.}
+\label{fig:brokers}
+\end{figure}
+
+\paragraph{Partnerships}
+Figure~\ref{fig:partnerships} shows the leading partnerships. The early ones were dense and long: Rodgers and Hart shared 22 works between 1920 and 1942, and George and Ira Gershwin shared 17, mostly before 1936. Comden and Green, with 15 works between 1944 and 1991, and Kander and Ebb, with 15 works between 1965 and 2023, span several periods. The leading pairs after 1980 have only four or five shared works: Andrew Lloyd Webber and Trevor Nunn, Marc Shaiman and Scott Wittman, and Alan Menken and Glenn Slater. Hollow markers show shared credits that come after a gap of 20 or more years, such as new shows built from the Gershwins' catalogue in 1983--2015; these are adaptations rather than active collaboration.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/rq1_partnerships.png}
+\caption{The two most frequent creator pairs of each period and all their shared works; numbers give total shared works. Hollow markers denote shared works after a gap of 20 or more years.}
+\label{fig:partnerships}
+\end{figure}
+
+Figure~\ref{fig:networks} shows the core of each period's network. The 1920--39 core is a dense ball held together by thick repeat ties among a few prolific writers. Later cores are larger but sparser, with thinner edges, and in 2000--26 directors and choreographers, shown in orange, sit in the centre.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/rq1_networks.png}
+\caption{Core network of each period: the largest connected group of creators with two or more works in the period. Node size shows the number of works, edge width the number of shared works, and color the role.}
+\label{fig:networks}
+\end{figure}
+
+\paragraph{Robustness}
+The sliding windows show the same pattern without the fixed boundaries: the repeat-tie share drops from 0.129 in 1920--39 to 0.049 in 1940--59, stays around 0.03--0.05 until the 1990s, and ends at 0.027 in 2007--26, while the share of creators with two or more works falls from 0.375 to 0.199. Removing the 66 likely posthumous credits changes no mean by more than 0.24, the largest change being the drop in average degree for 1980--99 from 4.95 to 4.71, and leaves every trend intact; the repeat-tie share in 2000--26, for example, moves from 0.026 to 0.024.
+
+\subsection{RQ2: Shared Writers Mean More Similar Themes}
+
+Figure~\ref{fig:rq2} and Table~\ref{tab:rq2} give the results. Pairs that share a writer have clearly higher category similarity than pairs with no shared creator, about 0.155 versus 0.123, and the observed value lies outside the permutation range. After centring on period means, the difference is $+0.015$ at \pq{0.003}, about 12\% above the baseline. The embedding measure agrees, with a difference of $+0.017$ at \pq{0.002}. The raw-tag measure points in the same direction but is not significant, with $+0.004$ at \pq{0.074}: with about 1,500 tags, most of which occur only once or twice, two works rarely share an exact tag even when their themes are close, which is the reason for the categorization step. In the figure, the raw embedding means of the three groups look similar, which implies that pairs sharing a writer come disproportionately from periods with lower average embedding similarity; the centred statistic in Table~\ref{tab:rq2} corrects for this.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{figures/rq2_similarity.png}
+\caption{Mean theme similarity of same-period work pairs by type of creator overlap. Blue dots show observed values; gray bars show the 95\% range under 1,000 within-period permutations of theme profiles.}
+\label{fig:rq2}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+\caption{RQ2 statistics: differences in period-centred theme similarity relative to pairs with no shared creator, and pair-weighted within-period Spearman correlation between creator Jaccard and theme similarity. $p$ is the two-sided permutation $p$-value from 1,000 permutations.}
+\label{tab:rq2}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{Category Jaccard} & \multicolumn{2}{c}{Raw-tag Jaccard} & \multicolumn{2}{c}{Embedding cosine} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Pairs & Statistic & Obs. & $p$ & Obs. & $p$ & Obs. & $p$ \\
+\midrule
+\multirow{4}{*}{Same period} & Shared writer & 0.0153 & 0.003 & 0.0036 & 0.074 & 0.0166 & 0.002 \\
+ & Dir./chor.\ only & 0.0116 & 0.012 & 0.0013 & 0.363 & 0.0022 & 0.618 \\
+ & Any shared & 0.0133 & 0.001 & 0.0025 & 0.052 & 0.0093 & 0.004 \\
+ & Spearman & 0.0294 & 0.001 & 0.0155 & 0.017 & 0.0200 & 0.012 \\
+\midrule
+\multirow{4}{*}{$\le$10 years apart} & Shared writer & 0.0117 & 0.036 & 0.0035 & 0.109 & 0.0155 & 0.002 \\
+ & Dir./chor.\ only & 0.0112 & 0.021 & 0.0008 & 0.621 & 0.0019 & 0.663 \\
+ & Any shared & 0.0112 & 0.003 & 0.0022 & 0.120 & 0.0085 & 0.014 \\
+ & Spearman & 0.0256 & 0.001 & 0.0145 & 0.042 & 0.0193 & 0.034 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sharing only a director or choreographer raises category similarity by 0.012 at \pq{0.012} but has no effect on the semantic measure, with $+0.002$ at \pq{0.62}. A plausible reading is that directors and choreographers are drawn to broad kinds of shows, which the categories capture, while the writers set the specific content. Creator overlap and theme similarity are also correlated continuously within periods, with Spearman coefficients of 0.029, 0.016, and 0.020 for the three measures, all at $p<0.02$, but these correlations are very small. Restricting pairs to works at most ten years apart weakens the category result for shared writers slightly, to $+0.012$ at \pq{0.036}, and leaves the embedding result essentially unchanged at $+0.016$ with \pq{0.002}, so the effect is not merely a by-product of temporal proximity within the 20-year periods.
+
+\subsection{RQ3: From Romance to Family, Identity, and Mortality}
+
+Eleven of the 26 categories show a significant trend, as Figure~\ref{fig:rq3} and Table~\ref{tab:rq3} show. The early musical was mostly about romance: two thirds of works from 1920--39 have a romantic theme, often combined with class differences and deception or mistaken identity, which fits the plots of musical comedy of the time. All three fell sharply. Over the same period, inward and relational themes rose: identity and self-discovery from 11.8\% to 35.0\%, family from 3.2\% to 32.8\%, friendship and community, coming of age, adversity and resilience, and death, grief and aging, which is absent before 1940 and peaks at 28.6\% in 1980--99. Gender and sexuality and show business also rose, but their trends miss the threshold at $q=0.076$ and $q=0.092$. All 11 significant trends keep their direction when each work's categories are down-weighted by their number, so the trends are not an artefact of richer annotation of recent works.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{figures/rq3_significant_trends.png}
+\caption{Theme categories with a significant trend under the Cochran--Armitage test with Benjamini--Hochberg $q<0.05$. The y-axis shows the share of works with content themes that have the category.}
+\label{fig:rq3}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+\caption{Share of works with each category for the 11 categories with a significant trend at $q<0.05$. $z$ is the Cochran--Armitage statistic.}
+\label{tab:rq3}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Category & 1920--39 & 1940--59 & 1960--79 & 1980--99 & 2000--26 & $z$ & $q$ \\
+\midrule
+Death, grief and aging & 0.0\% & 5.9\% & 10.6\% & 28.6\% & 21.1\% & 6.06 & $<$0.001 \\
+Family and parenthood & 3.2\% & 17.8\% & 19.1\% & 23.8\% & 32.8\% & 5.62 & $<$0.001 \\
+Identity and self-discovery & 11.8\% & 13.6\% & 20.6\% & 26.2\% & 35.0\% & 5.22 & $<$0.001 \\
+Friendship and community & 4.3\% & 13.6\% & 12.8\% & 21.4\% & 25.6\% & 4.76 & $<$0.001 \\
+Adversity and resilience & 5.4\% & 5.9\% & 14.2\% & 25.0\% & 21.1\% & 4.71 & $<$0.001 \\
+Coming of age & 5.4\% & 6.8\% & 9.9\% & 13.1\% & 20.6\% & 4.30 & $<$0.001 \\
+Art and creativity & 4.3\% & 4.2\% & 4.3\% & 8.3\% & 12.2\% & 3.06 & 0.006 \\
+\midrule
+Time, place and nostalgia & 36.6\% & 35.6\% & 34.0\% & 23.8\% & 23.3\% & $-$2.96 & 0.007 \\
+Deception and mistaken identity & 31.2\% & 16.1\% & 14.2\% & 4.8\% & 10.6\% & $-$4.42 & $<$0.001 \\
+Class and social status & 34.4\% & 18.6\% & 12.8\% & 14.3\% & 10.6\% & $-$4.48 & $<$0.001 \\
+Romantic love & 67.7\% & 50.8\% & 36.2\% & 34.5\% & 31.7\% & $-$5.82 & $<$0.001 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across all periods, the strongest co-occurrence links \emph{Immigration and nationhood} with \emph{War, revolution and activism}, at a lift of 1.99, followed by \emph{Race and culture} with \emph{War, revolution and activism} at 1.92, \emph{Politics} with \emph{War} at 1.86, \emph{Identity} with \emph{Gender and sexuality} at 1.82, and \emph{Family} with \emph{Coming of age} at 1.77. Table~\ref{tab:lift} shows how the combinations changed. Before 1980, politics and history travelled together, and moral themes were tied to crime and marriage. After 1980, identity is most strongly paired with gender and sexuality, faith with morality, and family with coming of age, and grief appears together with art and with coming of age, at lifts of 1.47 and 1.33.
+
+\begin{table}[!htb]
+\centering
+\caption{Top five category pairs by lift in each era, among pairs with at least ten works in the era.}
+\label{tab:lift}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrr@{\hspace{14pt}}lrr}
+\toprule
+\multicolumn{3}{c}{1920--79} & \multicolumn{3}{c}{1980--2026} \\
+\cmidrule(lr){1-3}\cmidrule(lr){4-6}
+Pair & Works & Lift & Pair & Works & Lift \\
+\midrule
+Politics + War/activism & 12 & 2.30 & Identity + Gender & 18 & 2.00 \\
+Immigration + War/activism & 10 & 2.14 & Morality + Faith & 10 & 1.71 \\
+Crime + Morality & 10 & 1.63 & Ambition + Show business & 15 & 1.64 \\
+Marriage + Morality & 14 & 1.60 & Morality + Fantasy & 15 & 1.57 \\
+Ambition + Show business & 13 & 1.53 & Family + Coming of age & 22 & 1.53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Synthesis}
+
+Figure~\ref{fig:synthesis} sets the repeat-tie share beside the thematic homogeneity of each period. Both fell steeply between 1920--39 and 1940--59: the mean category similarity of two works from the same period dropped from about 0.18 to 0.12 and reached its low of about 0.11 in 1960--79. Afterwards the two series part: repeat ties kept falling, while homogeneity recovered slightly to about 0.12. The early co-movement is consistent with RQ2, where shared writers go with shared themes, but two time series with five points cannot establish a causal link, and the later divergence suggests that other forces, such as the rise of new shared themes like family and identity, also shape thematic uniformity.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/synthesis_partnerships_vs_themes.png}
+\caption{Repeat-tie share in the top panel and mean category similarity between works of the same period in the bottom panel, with 95\% resampling intervals.}
+\label{fig:synthesis}
+\end{figure}
+
+%=====================================================================
+\section{Discussion and Limitations}
+\label{sec:limits}
+
+The three analyses tell a consistent story. Broadway moved from a small, tightly knit community of stable writing teams, which produced romantic musical comedies with similar plots, to a larger and looser network in which writing teams form once or twice and directors and choreographers link them. Themes moved toward family, identity, and loss. Within each period, people still matter: works that share a writer resemble each other thematically more than other works of the same period, which supports the idea that themes travel with writers.
+
+These conclusions have several limits:
+\begin{itemize}
+\item \emph{Coverage and selection.} Only 44\% of the musicals have full records, and the included works favour well-documented productions, especially before 1940, when as few as 17\% of the musicals of the 1920s are included. Network metrics for the early periods describe the documented core of the community rather than all of it, which probably overstates its density.
+\item \emph{Identity resolution.} Creator identities rely on database IDs and rule-based cleaning; misspellings or split identities that the rules did not catch would lower measured repeat collaboration.
+\item \emph{Theme annotation.} Themes are database annotations of unknown origin, and recent works carry more tags. The down-weighting check addresses the second point but not possible changes in how annotators describe older works.
+\item \emph{Categorization.} The category mapping depends on chosen seeds and on manual review by a single person, and it was not evaluated against an independent labelled sample.
+\item \emph{Effect sizes and causality.} The RQ2 effects are statistically robust but small, and every result is an association. Shared writers could share themes because writers specialize, because producers hire the same writers for similar projects, or because of adaptations from the same source.
+\end{itemize}
+
+%=====================================================================
+\section{Conclusions and Future Work}
+
+Over a century of Broadway musicals, the collaboration network became looser and less repetitive, its apparent clustering is explained by team structure, and brokerage shifted toward directors and choreographers. Musicals that share writers are thematically more similar than other musicals of the same period, under both category-level and semantic measures. The content of musicals moved from romance, class, and deception toward family, identity, friendship, adversity, and mortality.
+
+Several specific follow-up studies would strengthen and extend these results:
+\begin{enumerate}
+\item \emph{Validation of the theme categories.} Two annotators could label a random sample of about 200 tags to measure the accuracy of the mapping and its agreement with human judgment.
+\item \emph{Coverage.} Linking the records to a second source such as the Internet Broadway Database would fill missing credits before 1940 and test whether the early density is real.
+\item \emph{Success outcomes.} Adding run length, Tony nominations, or grosses would allow a test of whether repeat partnerships and broker positions relate to success, as Uzzi and Spiro~\cite{uzzi2005} found for 1945--1989.
+\item \emph{Individual-level models.} A model of each writer's theme profile over his or her career, or a regression of pair similarity on shared writers with controls for source material and genre, would separate writer specialization from producer matching.
+\item \emph{Temporal network models.} Exponential random graph or stochastic actor-oriented models could test the mechanisms behind the decline of repeat ties directly, for example newcomer entry rates~\cite{guimera2005}.
+\end{enumerate}
+
+%=====================================================================
+\FloatBarrier
+\section*{Project Deliverable and Reproducibility}
+
+The deliverable is the Jupyter notebook \texttt{musical.ipynb}, submitted with this report together with \texttt{README.md}, \texttt{requirements.txt}, the cached raw API responses and processed tables in \texttt{data/}, and the figures in \texttt{figures/}. The notebook contains all code from data collection to figures, organized into Setup, Data collection, Data cleaning, RQ1, Theme categorization, RQ2, RQ3, and Synthesis. Running it requires Python 3.10 or later: the dependencies are installed with \texttt{pip install -r requirements.txt}, and Run All executes the full pipeline. With the default setting \texttt{OFFLINE = True}, the notebook uses only the cached data and reproduces the reported numbers. The first run downloads the \texttt{all-MiniLM-L6-v2} model of about 90 MB, and a full run takes about 3--5 minutes.
+
+\section*{Individual Contributions}
+
+This is an individual project. The author carried out all parts of the work: problem definition, data collection and cleaning, network analysis, theme categorization and manual review, statistical testing, visualization, and writing.
+
+\section*{Attribution and Use of AI Tools}
+
+Data: The Drama Nerds Database, released under CC0-1.0. Software: Python with pandas, NumPy, SciPy, NetworkX, Matplotlib, and sentence-transformers~\cite{reimers2019}. Claude, an AI assistant developed by Anthropic, was used throughout the project to help write, refactor, and debug the notebook code, to review the analysis for errors and possible improvements, and to draft the text of this report from the notebook outputs. The author decided the research questions and analysis choices, reviewed the code and the theme assignments, checked the numbers in this report against the notebook outputs, and is responsible for the accuracy of the submission.
+
+\begin{thebibliography}{99}
+
+\bibitem{armitage1955}
+Armitage, P.: Tests for linear trends in proportions and frequencies. Biometrics \textbf{11}(3), 375--386 (1955)
+
+\bibitem{benjamini1995}
+Benjamini, Y., Hochberg, Y.: Controlling the false discovery rate: a practical and powerful approach to multiple testing. Journal of the Royal Statistical Society: Series B \textbf{57}(1), 289--300 (1995)
+
+\bibitem{freeman1977}
+Freeman, L.C.: A set of measures of centrality based on betweenness. Sociometry \textbf{40}(1), 35--41 (1977)
+
+\bibitem{guimera2005}
+Guimer\`a, R., Uzzi, B., Spiro, J., Amaral, L.A.N.: Team assembly mechanisms determine collaboration network structure and team performance. Science \textbf{308}(5722), 697--702 (2005)
+
+\bibitem{humphries2008}
+Humphries, M.D., Gurney, K.: Network `small-world-ness': a quantitative method for determining canonical network equivalence. PLoS ONE \textbf{3}(4), e0002051 (2008)
+
+\bibitem{newman2001}
+Newman, M.E.J., Strogatz, S.H., Watts, D.J.: Random graphs with arbitrary degree distributions and their applications. Physical Review E \textbf{64}(2), 026118 (2001)
+
+\bibitem{reimers2019}
+Reimers, N., Gurevych, I.: Sentence-BERT: sentence embeddings using Siamese BERT-networks. In: Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing (EMNLP-IJCNLP), pp.~3982--3992 (2019)
+
+\bibitem{uzzi2005}
+Uzzi, B., Spiro, J.: Collaboration and creativity: the small world problem. American Journal of Sociology \textbf{111}(2), 447--504 (2005)
+
+\end{thebibliography}
+
+\end{document}
