@@ -17,7 +17,6 @@ data/
   raw/                 cached API responses (104 list pages, 1,742 work records, ~19 MB)
   processed/           cleaned tables written by the notebook: works.csv, credits.csv, themes.csv
 figures/               figures written by the notebook
-proposal.md               project proposal
 ```
 
 ## Data
